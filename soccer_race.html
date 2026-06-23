@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Soccer Player Race</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f3f4f6;color:#111827;min-height:100vh;padding:20px}
+.container{max-width:960px;margin:0 auto;background:#fff;border-radius:14px;padding:24px;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+h1{font-size:1.3rem;font-weight:700;color:#111827;margin-bottom:4px}
+.subtitle{font-size:.85rem;color:#6b7280;margin-bottom:20px}
+.layout{display:flex;gap:20px;flex-wrap:wrap}
+.sidebar{flex:0 0 240px;min-width:200px}
+.main{flex:1;min-width:300px}
+.field-wrap{background:#2a7a2a;border-radius:10px;border:3px solid #1a5c1a;overflow:hidden;position:relative}
+.p-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f0f0f0}
+.p-row input{flex:1;padding:6px 10px;border-radius:6px;border:1px solid #d1d5db;font-size:13px;color:#111827;background:#fff}
+.p-row input:focus{outline:2px solid #2a7a2a;border-color:#2a7a2a}
+.p-row input.picked{outline:2px solid #2a7a2a;background:#f0fdf4}
+.p-swatch{width:16px;height:16px;border-radius:3px;flex-shrink:0}
+.btn-del{padding:4px 9px;border-radius:5px;font-size:12px;cursor:pointer;background:#fef2f2;color:#dc2626;border:1px solid #fecaca}
+.btn-del:hover{background:#fee2e2}
+.btn-add{width:100%;margin-top:10px;padding:8px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;background:#166534;color:#fff;border:none}
+.btn-add:hover{background:#14532d}
+.pick-hint{font-size:11px;color:#6b7280;margin-top:6px;text-align:center}
+.btn-row{display:flex;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap}
+.btn-race{padding:10px 26px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:#E23744;color:#fff;border:none;letter-spacing:.3px}
+.btn-race:hover{background:#c0392b}
+.btn-race:disabled{opacity:.45;cursor:not-allowed}
+.btn-rst{padding:10px 16px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid #d1d5db;background:#fff;color:#374151}
+.btn-rst:hover{background:#f9fafb}
+.timer-wrap{display:flex;align-items:center;gap:8px;margin-top:12px}
+.timer-bar-bg{flex:1;height:8px;background:#e5e7eb;border-radius:99px;overflow:hidden}
+.timer-bar{height:100%;background:#E23744;border-radius:99px;width:0%;transition:none}
+.timer-lbl{font-size:13px;font-weight:600;color:#374151;min-width:36px;text-align:right}
+.win-banner{display:none;margin-top:12px;padding:12px 16px;border-radius:8px;font-size:14px;font-weight:600;text-align:center}
+.win-banner.won{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7}
+.win-banner.lost{background:#f3f4f6;color:#374151;border:1px solid #d1d5db}
+.sb-label{font-size:12px;font-weight:600;color:#6b7280;margin-top:16px;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em}
+.sb-wrap{display:flex;flex-wrap:wrap;gap:6px}
+.sb-card{background:#f9fafb;border:1px solid #e5e7eb;border-radius:7px;padding:6px 12px;font-size:12px;color:#374151;display:flex;align-items:center;gap:6px}
+.sb-card strong{font-size:15px;font-weight:700;color:#111827}
+.status-msg{font-size:12px;color:#6b7280;margin-top:4px}
+.pos-badge{position:absolute;right:18px;top:-2px;background:rgba(0,0,0,.65);color:#fff;font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;white-space:nowrap}
+
+@media(max-width:600px){.layout{flex-direction:column}.sidebar{flex:0 0 auto}}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>⚽ Soccer Player Race</h1>
+  <p class="subtitle">Add players, pick your favourite, and race! Each race lasts 25 seconds.</p>
+
+  <div class="layout">
+
+    <div class="sidebar">
+      <p style="font-size:13px;font-weight:600;color:#374151;margin-bottom:8px">Players — click a name to pick yours</p>
+      <div id="playerList"></div>
+      <button class="btn-add" onclick="addPlayer()">+ Add player</button>
+      <p class="pick-hint" id="pickHint">Click a name to pick your player</p>
+
+      <div class="btn-row">
+        <button class="btn-race" id="startBtn" onclick="startRace()">Kick off!</button>
+        <button class="btn-rst" onclick="fullReset()">Reset</button>
+      </div>
+      <p class="status-msg" id="statusMsg"></p>
+
+      <div class="timer-wrap" style="margin-top:12px">
+        <div class="timer-bar-bg"><div class="timer-bar" id="timerBar"></div></div>
+        <span class="timer-lbl" id="timerLbl">25s</span>
+      </div>
+
+      <div class="win-banner" id="winBanner"></div>
+
+      <p class="sb-label">Win totals</p>
+      <div class="sb-wrap" id="scoreboard"></div>
+    </div>
+
+    <div class="main">
+      <div class="field-wrap" id="fieldWrap"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const PALETTE=["#E23744","#2563EB","#D97706","#059669","#7C3AED","#DB2777","#0891B2","#65A30D","#DC2626","#1D4ED8","#F59E0B","#10B981","#6366F1","#EC4899","#14B8A6","#84CC16","#F97316","#8B5CF6","#EF4444","#3B82F6"];
+let players=[], nextId=1, picked=null;
+let running=false, finished=false;
+let positions={}, speeds={}, animId=null, wins={};
+let raceStartTime=null;
+const RACE_DURATION=25000; // 25 seconds in ms
+const LANE_H=48, FIELD_PAD=14, START_X=68, GOAL_MARGIN=22;
+
+function addPlayer(name){
+  const id=nextId++;
+  const ci=players.length%PALETTE.length;
+  players.push({id, name:name||"Player "+id, color:PALETTE[ci]});
+  wins[id]=0;
+  renderPlayerList();
+  if(!running&&!finished) drawField();
+}
+
+function removePlayer(id){
+  if(running) return;
+  players=players.filter(p=>p.id!==id);
+  if(picked===id) picked=null;
+  delete wins[id];
+  renderPlayerList();
+  drawField();
+  renderScoreboard();
+}
+
+function pickPlayer(id){
+  if(running||finished) return;
+  picked=id;
+  renderPlayerList();
+  document.getElementById("pickHint").textContent="You're backing: "+players.find(p=>p.id===id)?.name;
+}
+
+function renderPlayerList(){
+  const el=document.getElementById("playerList");
+  el.innerHTML="";
+  players.forEach(p=>{
+    const row=document.createElement("div");
+    row.className="p-row";
+    const inp=document.createElement("input");
+    inp.type="text"; inp.value=p.name; inp.placeholder="Name…";
+    if(picked===p.id) inp.className="picked";
+    inp.addEventListener("input",e=>{p.name=e.target.value; if(!running&&!finished)drawField();});
+    inp.addEventListener("click",()=>pickPlayer(p.id));
+    const sw=document.createElement("div");
+    sw.className="p-swatch"; sw.style.background=p.color;
+    const del=document.createElement("button");
+    del.className="btn-del"; del.textContent="✕";
+    del.onclick=()=>removePlayer(p.id);
+    row.append(sw,inp,del);
+    el.appendChild(row);
+  });
+}
+
+function drawField(){
+  const wrap=document.getElementById("fieldWrap");
+  const n=Math.max(players.length,1);
+  const fh=n*LANE_H+FIELD_PAD*2;
+  wrap.style.height=fh+"px";
+  wrap.innerHTML="";
+
+  const fw=wrap.offsetWidth;
+  if(!fw) return;
+
+  // Grass stripes
+  const g=mk("div","");
+  g.style.cssText=`position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent,transparent 60px,rgba(0,0,0,.04) 60px,rgba(0,0,0,.06) 120px);`;
+  wrap.appendChild(g);
+
+  // Lines
+  mkLine(wrap,START_X,0,2,fh,"rgba(255,255,255,.35)");
+  mkLine(wrap,fw/2,0,2,fh,"rgba(255,255,255,.35)");
+  mkLine(wrap,fw-GOAL_MARGIN-2,0,2,fh,"rgba(255,255,255,.7)");
+
+  const cr=Math.min(38,fh*.3);
+  const circ=mk("div",""); circ.style.cssText=`position:absolute;left:${fw/2-cr}px;top:${fh/2-cr}px;width:${cr*2}px;height:${cr*2}px;border-radius:50%;border:2px solid rgba(255,255,255,.3);`;
+  wrap.appendChild(circ);
+
+  const goal=mk("div","");
+  goal.style.cssText=`position:absolute;right:0;top:0;bottom:0;width:${GOAL_MARGIN}px;background:rgba(255,255,255,.12);border-left:2px solid rgba(255,255,255,.75);display:flex;align-items:center;justify-content:center;`;
+  goal.innerHTML='<span style="color:rgba(255,255,255,.85);font-size:8px;font-weight:800;writing-mode:vertical-rl;letter-spacing:3px;">GOAL</span>';
+  wrap.appendChild(goal);
+
+  players.forEach((p,i)=>{
+    if(i>0){mkLine(wrap,0,FIELD_PAD+i*LANE_H,fw,1,"rgba(255,255,255,.12)");}
+    const laneTop=FIELD_PAD+i*LANE_H;
+    const fig=mk("div","p-fig");
+    fig.id="pfig-"+p.id;
+    const cx=positions[p.id]||START_X;
+    fig.style.cssText=`position:absolute;left:${cx}px;top:${laneTop+3}px;display:flex;flex-direction:column;align-items:center;gap:1px;`;
+
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("width","28");svg.setAttribute("height","36");svg.setAttribute("viewBox","0 0 28 36");
+    svg.id="svg-"+p.id;
+    svg.innerHTML=`
+      <circle cx="14" cy="6" r="5.5" fill="#f5cba7" stroke="#c8956c" stroke-width=".8"/>
+      <rect x="5" y="11" width="18" height="13" rx="3" fill="${p.color}" stroke="rgba(0,0,0,.2)" stroke-width=".5"/>
+      <text x="14" y="22" text-anchor="middle" font-size="7" font-weight="bold" fill="white" font-family="Arial,sans-serif">${p.id}</text>
+      <rect x="9" y="24" width="4.5" height="8" rx="1.2" fill="#374151"/>
+      <rect x="14" y="24" width="4.5" height="8" rx="1.2" fill="#374151"/>
+      <rect x="8" y="30" width="5.5" height="3.5" rx="1" fill="#1e293b"/>
+      <rect x="13" y="30" width="5.5" height="3.5" rx="1" fill="#1e293b"/>`;
+
+    const lbl=mk("div","");
+    lbl.style.cssText=`font-size:9px;font-weight:700;color:#fff;background:rgba(0,0,0,.6);border-radius:3px;padding:0 4px;line-height:14px;white-space:nowrap;max-width:80px;overflow:hidden;text-overflow:ellipsis;`;
+    lbl.id="lbl-"+p.id; lbl.textContent=p.name;
+
+    fig.appendChild(svg); fig.appendChild(lbl);
+    wrap.appendChild(fig);
+  });
+}
+
+function startRace(){
+  if(running||players.length<1) return;
+  if(!picked){setStatus("Click a player name to pick your favourite first!");return;}
+
+  running=true; finished=false;
+  document.getElementById("startBtn").disabled=true;
+  document.getElementById("winBanner").style.display="none";
+  setStatus("");
+
+  const wrap=document.getElementById("fieldWrap");
+  const fw=wrap.offsetWidth||500;
+  const finishX=fw-GOAL_MARGIN-16;
+  const trackDist=finishX-START_X;
+
+  // Speed calibrated for ~25 second race at 60fps
+  // Winner should cross finish around 22-25 seconds
+  const TARGET_FRAMES=25*60; // 1500 frames
+  const baseSpeed=trackDist/TARGET_FRAMES;
+
+  players.forEach(p=>{
+    positions[p.id]=START_X;
+    // Each player gets 85-115% of base speed as their "natural" pace
+    speeds[p.id]=baseSpeed*(0.85+Math.random()*0.3);
+    const fig=document.getElementById("pfig-"+p.id);
+    if(fig) fig.style.left=START_X+"px";
+    const lbl=document.getElementById("lbl-"+p.id);
+    if(lbl) lbl.textContent=p.name;
+  });
+
+  raceStartTime=performance.now();
+  let frame=0;
+
+  function tick(now){
+    const elapsed=now-raceStartTime;
+    const pct=Math.min(elapsed/RACE_DURATION,1);
+
+    // Timer bar
+    document.getElementById("timerBar").style.width=(pct*100)+"%";
+    const remaining=Math.max(0,Math.ceil((RACE_DURATION-elapsed)/1000));
+    document.getElementById("timerLbl").textContent=remaining+"s";
+
+    frame++;
+    let winner=null;
+    let forcedFinish=(elapsed>=RACE_DURATION);
+
+    for(const p of players){
+      if(finished) break;
+
+      // Surge: small random bursts (~4% chance per frame)
+      const surge=Math.random()<0.04?baseSpeed*Math.random()*2.5:0;
+      // Slip: occasional stumble (~1.5% chance)
+      const slip=Math.random()<0.015?-baseSpeed*2:0;
+      // Gentle speed drift
+      speeds[p.id]+=((Math.random()-.5)*baseSpeed*.4)+surge+slip;
+      // Clamp speed: min 40% base, max 200% base
+      speeds[p.id]=Math.max(baseSpeed*.4,Math.min(speeds[p.id],baseSpeed*2.2));
+
+      positions[p.id]+=speeds[p.id];
+
+      const fig=document.getElementById("pfig-"+p.id);
+      const svg=document.getElementById("svg-"+p.id);
+      if(fig){
+        const capped=Math.min(positions[p.id],finishX);
+        fig.style.left=capped+"px";
+        if(svg){
+          const bob=Math.abs(Math.sin(frame*.3+p.id))*3;
+          const tilt=Math.sin(frame*.3+p.id)*5;
+          svg.style.transform=`translateY(${-bob}px) rotate(${tilt}deg)`;
+        }
+      }
+
+      if((positions[p.id]>=finishX||forcedFinish)&&!winner) winner=p;
+    }
+
+    if(winner){
+      finished=true; running=false;
+      wins[winner.id]=(wins[winner.id]||0)+1;
+
+      document.getElementById("timerBar").style.width="100%";
+      document.getElementById("timerLbl").textContent="0s";
+
+      const banner=document.getElementById("winBanner");
+      banner.style.display="block";
+      const isMe=picked===winner.id;
+      banner.className="win-banner "+(isMe?"won":"lost");
+      const pickedName=players.find(p=>p.id===picked)?.name||"—";
+      banner.textContent=isMe
+        ?`${winner.name} wins! You picked the winner!`
+        :`${winner.name} wins! You had ${pickedName}.`;
+
+      document.getElementById("startBtn").disabled=false;
+      document.getElementById("startBtn").textContent="Race again!";
+      renderScoreboard();
+      cancelAnimationFrame(animId);
+      return;
+    }
+
+    // Force finish at 25s if nobody has crossed
+    if(forcedFinish&&!winner&&!finished){
+      const lead=players.reduce((a,b)=>positions[a.id]>positions[b.id]?a:b);
+      finished=true; running=false;
+      wins[lead.id]=(wins[lead.id]||0)+1;
+      document.getElementById("timerBar").style.width="100%";
+      document.getElementById("timerLbl").textContent="0s";
+      const banner=document.getElementById("winBanner");
+      banner.style.display="block";
+      const isMe=picked===lead.id;
+      banner.className="win-banner "+(isMe?"won":"lost");
+      const pickedName=players.find(p=>p.id===picked)?.name||"—";
+      banner.textContent=isMe
+        ?`Time's up! ${lead.name} was in the lead — you win!`
+        :`Time's up! ${lead.name} was furthest ahead. You had ${pickedName}.`;
+      document.getElementById("startBtn").disabled=false;
+      document.getElementById("startBtn").textContent="Race again!";
+      renderScoreboard();
+      cancelAnimationFrame(animId);
+      return;
+    }
+
+    animId=requestAnimationFrame(tick);
+  }
+
+  animId=requestAnimationFrame(tick);
+}
+
+function renderScoreboard(){
+  const sb=document.getElementById("scoreboard");
+  const sorted=[...players].sort((a,b)=>(wins[b.id]||0)-(wins[a.id]||0));
+  sb.innerHTML=sorted.map(p=>`
+    <div class="sb-card">
+      <div style="width:10px;height:10px;border-radius:2px;background:${p.color}"></div>
+      <span>${p.name}</span>
+      <strong>${wins[p.id]||0}</strong>
+    </div>`).join("");
+}
+
+function fullReset(){
+  cancelAnimationFrame(animId);
+  running=false;finished=false;picked=null;raceStartTime=null;
+  players=[];nextId=1;wins={};positions={};speeds={};
+  document.getElementById("timerBar").style.width="0%";
+  document.getElementById("timerLbl").textContent="25s";
+  document.getElementById("startBtn").disabled=false;
+  document.getElementById("startBtn").textContent="Kick off!";
+  document.getElementById("winBanner").style.display="none";
+  document.getElementById("pickHint").textContent="Click a player name to pick yours";
+  setStatus("");
+  addPlayer("Player 1");addPlayer("Player 2");addPlayer("Player 3");
+  renderScoreboard();
+}
+
+function setStatus(t){document.getElementById("statusMsg").textContent=t;}
+function mk(tag,cls){const el=document.createElement(tag);if(cls)el.className=cls;return el;}
+function mkLine(wrap,l,t,w,h,bg){const d=mk("div","");d.style.cssText=`position:absolute;background:${bg};left:${l}px;top:${t}px;width:${w}px;height:${h}px;`;wrap.appendChild(d);}
+
+addPlayer("Player 1");addPlayer("Player 2");addPlayer("Player 3");
+window.addEventListener("resize",()=>{if(!running)drawField();});
+setTimeout(drawField,100);
+</script>
+</body>
+</html>
